@@ -1,5 +1,5 @@
 import { getColors } from 'theme-colors';
-import chroma from 'chroma-js';
+import { formatCss, oklch } from 'culori';
 
 export default defineNitroPlugin((nitro) => {
   nitro.hooks.hook('render:html', async (html, { event }) => {
@@ -10,10 +10,10 @@ export default defineNitroPlugin((nitro) => {
 
     const colors = Object.entries(color).reduce((prev: string[], [key, value]) => {
       if (key === '500') {
-        prev.push(`--color-primary: ${chroma(value).css('oklch')};`);
+        prev.push(`--color-primary: ${formatCss(oklch(value))};`);
       }
 
-      prev.push(`--color-primary-${key}: ${chroma(value).css('oklch')};`);
+      prev.push(`--color-primary-${key}: ${formatCss(oklch(value))};`);
 
       return prev;
     }, []);

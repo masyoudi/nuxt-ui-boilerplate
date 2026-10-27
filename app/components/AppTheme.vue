@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getColors } from 'theme-colors';
-import chroma from 'chroma-js';
+import { formatCss, oklch } from 'culori';
 
 const colors = [
   {
@@ -66,9 +66,9 @@ const isDark = computed({
 });
 
 async function onChangeColor(value: string) {
-  document.documentElement.style.setProperty(`--color-primary`, `${chroma(value).css('oklch')}`);
+  document.documentElement.style.setProperty(`--color-primary`, `${formatCss(oklch(value))}`);
   Object.entries(getColors(value)).forEach(([key, color]) => {
-    document.documentElement.style.setProperty(`--color-primary-${key}`, `${chroma(color).css('oklch')}`);
+    document.documentElement.style.setProperty(`--color-primary-${key}`, `${formatCss(oklch(color))}`);
   });
 
   cookieTheme.value = value;
@@ -109,7 +109,7 @@ async function onChangeColor(value: string) {
               <template #leading>
                 <span
                   class="size-2 rounded-full"
-                  :style="`background-color: ${chroma(item.value).css('oklch')}`"
+                  :style="`background-color: ${formatCss(oklch(item.value))}`"
                 />
               </template>
 
