@@ -11,6 +11,15 @@ import type {
 
 const MAX_FINDINGS = 5;
 const MAX_LOG_SAMPLE_LENGTH = 200;
+const SENSITIVE_BODY_PATH_REGEX = /(?:^|\.|\[)(?:password|current_password|new_password|confirm_password|secret|token)(?:$|\.|\[|\])/i;
+
+function sanitizeSampleValue(input: WAFInputValue) {
+  if (typeof input.bodyPath === 'string' && SENSITIVE_BODY_PATH_REGEX.test(input.bodyPath)) {
+    return '[REDACTED]';
+  }
+
+  return input.value.slice(0, MAX_LOG_SAMPLE_LENGTH);
+}
 
 function matches(regex: RegExp, value: string) {
   regex.lastIndex = 0;
@@ -46,7 +55,7 @@ function findAffected(regex: RegExp, inputs: WAFInputValue[], limit: number, exc
       matched = true;
 
       if (affected.length < limit) {
-        affected.push({ ...input, value: input.value.slice(0, MAX_LOG_SAMPLE_LENGTH) });
+        affected.push({ ...input, value: sanitizeSampleValue(input) });
       }
     }
 

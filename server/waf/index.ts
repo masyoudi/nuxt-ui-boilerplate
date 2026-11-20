@@ -61,7 +61,7 @@ export function normalizeWAFInput(value: string, plusAsSpace: boolean = false) {
 function createInputVariants(value: string, plusAsSpace: boolean = false) {
   const normalized = normalizeWAFInput(value, plusAsSpace);
 
-  return normalized === value ? [value] : [value, normalized];
+  return [normalized];
 }
 
 function createInputValues(value: string, plusAsSpace: boolean = false, bodyPath?: string): WAFInputValue[] {
@@ -71,30 +71,39 @@ function createInputValues(value: string, plusAsSpace: boolean = false, bodyPath
   }));
 }
 
+const MAX_BODY_DEPTH = 20;
+const MAX_BODY_NODES = 1000;
+
 export function collectBodyInputs(
   value: unknown,
   path: string = '',
-  result: WAFBodyInputs = { keys: [], values: [] }
+  result: WAFBodyInputs = { keys: [], values: [] },
+  depth: number = 0,
+  state: { nodes: number } = { nodes: 0 }
 ): WAFBodyInputs {
   if (isFormDataFile(value)) {
     return result;
   }
 
+  if (depth > MAX_BODY_DEPTH || ++state.nodes > MAX_BODY_NODES) {
+    throw createError({ statusCode: 400, message: 'Request body structure is too complex' });
+  }
+
   if (Array.isArray(value)) {
-    value.forEach((item, index) => {
-      collectBodyInputs(item, `${path}[${index}]`, result);
-    });
+    for (let index = 0; index < value.length; index++) {
+      collectBodyInputs(value[index], `${path}[${index}]`, result, depth + 1, state);
+    }
 
     return result;
   }
 
   if (value !== null && typeof value === 'object') {
-    Object.entries(value).forEach(([key, item]) => {
+    for (const [key, item] of Object.entries(value)) {
       const itemPath = path ? `${path}.${key}` : key;
 
-      result.keys.push(itemPath);
-      collectBodyInputs(item, itemPath, result);
-    });
+      result.keys.push(key);
+      collectBodyInputs(item, itemPath, result, depth + 1, state);
+    }
 
     return result;
   }

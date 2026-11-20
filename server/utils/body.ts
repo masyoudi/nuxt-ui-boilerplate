@@ -48,6 +48,34 @@ export function isFormDataFile(value: any, isAfterParsed: boolean = true): value
   return isMetadataValid && Buffer.isBuffer(value.data);
 }
 
+const MAX_FORM_ARRAY_INDEX = 1000;
+const MAX_FORM_FIELDS = 1000;
+const ARRAY_INDEX_REGEX = /\[(\d+)\]/g;
+
+function assertSafeFormDataKeys(record: Record<string, any>) {
+  const keys = Object.keys(record);
+  if (keys.length > MAX_FORM_FIELDS) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: 'Bad Request',
+      message: 'Too many form fields'
+    });
+  }
+
+  for (const key of keys) {
+    for (const match of key.matchAll(ARRAY_INDEX_REGEX)) {
+      const index = Number(match[1]);
+      if (!Number.isSafeInteger(index) || index > MAX_FORM_ARRAY_INDEX) {
+        throw createError({
+          statusCode: 400,
+          statusMessage: 'Bad Request',
+          message: 'Invalid form field array index'
+        });
+      }
+    }
+  }
+}
+
 /**
  * Read multipart form data
  * @param event - H3Event
@@ -66,7 +94,12 @@ export async function parseBodyFormData(event: H3Event, options: FormDataOptions
 
   const result = await context[MultipartBodyCache];
 
-  return (options.parseNestedJSON ? parseFormData(Object.entries(result)) : result) as Record<string, any>;
+  if (options.parseNestedJSON) {
+    assertSafeFormDataKeys(result);
+    return parseFormData(Object.entries(result)) as Record<string, any>;
+  }
+
+  return result as Record<string, any>;
 }
 
 /**
