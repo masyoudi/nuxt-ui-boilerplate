@@ -13,7 +13,7 @@ async function handler(event: H3Event) {
   };
 }
 
-export default defineEventHandler({
-  onRequest: [authSessionHandler],
+export default defineSafeHandler({
+  onRequest: [authHandler],
   handler
 });

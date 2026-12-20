@@ -87,7 +87,7 @@ export async function parseBodyFormData(event: H3Event, options: FormDataOptions
   context[MultipartBodyCache] ??= readMultipartFormData(event).then((data) => toArray(data).reduce((prev: Record<string, any>, curr) => {
     const isFile = isFormDataFile(curr, false);
 
-    prev[String(curr.name)] = isFile ? { ...curr, size: Buffer.byteLength(curr.data.buffer) } : curr.data.toString('utf-8');
+    prev[String(curr.name)] = isFile ? { ...curr, size: curr.data.byteLength } : curr.data.toString('utf-8');
 
     return prev;
   }, {}));

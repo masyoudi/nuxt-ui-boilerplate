@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core';
 import { cn } from 'tailwind-variants';
-import type { DataTableRow } from '~/components/DataTable.vue';
+import type { DataTableRow } from '~/components/data-table/types';
 
 interface ColumnOrderExampleColumn {
   label: string;
@@ -231,9 +231,6 @@ onMounted(fetchClientFeatureItems);
         :numbering="false"
         pagination="server"
         mobile-cards
-        :ui="{
-          tr: 'data-[hovered=true]:[&_td]:bg-primary-50 dark:data-[hovered=true]:[&_td]:bg-primary-800/10 [&_td]:transition-[background]'
-        }"
         @pointermove="onPointermove"
         @hover="onHover"
       >
@@ -771,6 +768,7 @@ onMounted(fetchClientFeatureItems);
         :items="virtualItems"
         :pagination="false"
         virtualize
+        variant="striped"
         sticky="header"
         :ui="{
           root: 'h-150'
@@ -794,7 +792,7 @@ onMounted(fetchClientFeatureItems);
         :get-data="fetchData"
         pagination="server"
         :row-selection-options="{
-          enableRowSelection: (r) => r.original?.id > 1
+          enableRowSelection: (r: any) => r.original?.id > 1
         }"
         variant="striped"
         selection
@@ -835,6 +833,7 @@ onMounted(fetchClientFeatureItems);
 
         <template #expanded="{ row, table, ui }">
           <tr
+            :key="row.id"
             :class="ui.tr"
           >
             <td

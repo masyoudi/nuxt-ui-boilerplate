@@ -1,55 +1,68 @@
-import { createLogger, format, transports } from 'winston';
-import { isEvent } from 'h3';
+import { createConsola } from 'consola';
+import type { LogObject } from 'consola';
 
-/**
- * Custom parser logging metadata
- * @param metadata - Logger metadata
- * @returns object
- */
-function parseMetadata(metadata?: Record<string, any>) {
-  let result: Record<string, any> = {};
+const SENSITIVE_KEYS = [
+  /password/i,
+  /token/i,
+  /secret/i,
+  /authorization/i,
+  /cookie/i,
+  /api[_-]?key/i,
+  /otp/i
+];
 
-  if (!metadata) {
-    return result;
-  }
-
-  const event = metadata?.event;
-  if (isEvent(event)) {
-    result = {
-      path: event.node.req.originalUrl?.split('?')[0],
-      method: event.node.req.method,
-      ...(Object.hasOwn(event.node.req.headers, 'user-agent') && { ua: event.node.req.headers['user-agent'] })
-    };
-  }
-
-  if (typeof metadata.meta === 'object') {
-    result = {
-      ...result,
-      ...metadata.meta
-    };
-  }
-
-  return result;
+function isSensitiveKey(key: string) {
+  return SENSITIVE_KEYS.some((pattern) => pattern.test(key));
 }
 
-const formatTemplate = format.printf(({ level, message, timestamp, metadata }) => {
-  const result = JSON.stringify({
-    level,
-    message,
-    timestamp,
-    ...parseMetadata(metadata as any)
+function sanitize(value: any, seen = new WeakSet()): any {
+  if (!value || typeof value !== 'object') {
+    return value;
+  }
+
+  if (seen.has(value)) {
+    return '[Circular]';
+  }
+
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitize(item, seen));
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, val]) => [
+      key,
+      isSensitiveKey(key) ? '[REDACTED]' : sanitize(val, seen)
+    ])
+  );
+}
+
+function normalizeArgs(args: unknown[]) {
+  if (args.every((value) => typeof value === 'string')) {
+    return {
+      message: args.join(' ')
+    };
+  }
+
+  return {
+    args: sanitize(args)
+  };
+}
+
+function log(data: LogObject) {
+  const output = JSON.stringify({
+    level: data.type,
+    timestamp: new Date().toISOString(),
+    ...normalizeArgs(data.args),
+    ...sanitize(omit(data, ['type', 'level', 'tag', 'date', 'args']))
   });
 
-  return result.concat('\n');
-});
+  const stream = data.type === 'error' || data.type === 'warn' ? process.stderr : process.stdout;
+  stream.write(`${output}\n`);
+}
 
-export const logger = createLogger({
-  format: format.combine(
-    format.metadata(),
-    format.timestamp(),
-    formatTemplate
-  ),
-  transports: [
-    new transports.Console()
-  ]
+export const logger = createConsola({
+  level: 5,
+  reporters: [{ log }]
 });
