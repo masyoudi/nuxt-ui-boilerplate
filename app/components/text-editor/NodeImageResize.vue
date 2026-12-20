@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { NodeViewProps } from '@tiptap/vue-3';
 import { NodeViewWrapper } from '@tiptap/vue-3';
 
@@ -8,6 +8,11 @@ const props = defineProps<NodeViewProps>();
 const width = ref<number | null>(props.node.attrs.width);
 const height = ref<number | null>(props.node.attrs.height);
 const aspectRatio = ref(1);
+
+watch(() => [props.node.attrs.width, props.node.attrs.height], ([newWidth, newHeight]) => {
+  width.value = newWidth;
+  height.value = newHeight;
+});
 
 let startX = 0;
 let startWidth = 0;

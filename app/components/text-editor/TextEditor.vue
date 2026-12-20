@@ -7,12 +7,15 @@ import { Superscript } from '@tiptap/extension-superscript';
 import { TextStyleKit } from '@tiptap/extension-text-style';
 import { ImageResize } from './ExtensionImageResize';
 import { ImageUpload } from './ExtensionImageUpload';
+import { maxImageSizeKey } from './imageUpload';
+import { useEditorActions } from './useEditorActions';
 import type { Editor } from '@tiptap/vue-3';
 import type { EditorProps, EditorCustomHandlers } from '@nuxt/ui';
 import { cn } from 'tailwind-variants';
 
 interface Props extends Omit<EditorProps, 'contentType' | 'modelValue' | 'editable' | 'image'> {
   disabled?: boolean;
+  maxImageSize?: number;
 }
 
 defineOptions({
@@ -26,8 +29,11 @@ const props = withDefaults(defineProps<Props>(), {
   enableInputRules: true,
   enablePasteRules: true,
   enableExtensionDispatchTransaction: true,
-  disabled: false
+  disabled: false,
+  maxImageSize: 2 * 1024 * 1024
 });
+
+provide(maxImageSizeKey, computed(() => props.maxImageSize));
 
 const extensions = computed(() => [
   ImageResize,
@@ -57,13 +63,13 @@ const customHandlers = {
   },
   subscript: {
     canExecute: (editor: Editor) => editor.can().toggleSubscript(),
-    execute: (editor: Editor) => editor.chain().focus().toggleSubscript().run(),
+    execute: (editor: Editor) => editor.chain().focus().toggleSubscript(),
     isActive: (editor: Editor) => editor.isActive('subscript'),
     isDisabled: undefined
   },
   superscript: {
     canExecute: (editor: Editor) => editor.can().toggleSuperscript(),
-    execute: (editor: Editor) => editor.chain().focus().toggleSuperscript().run(),
+    execute: (editor: Editor) => editor.chain().focus().toggleSuperscript(),
     isActive: (editor: Editor) => editor.isActive('superscript'),
     isDisabled: undefined
   }
@@ -71,8 +77,32 @@ const customHandlers = {
 
 const editorRef = ref<{ editor?: Editor }>();
 const vmodel = defineModel<string>({ default: '' });
-const content = ref('');
 const isFocused = ref(false);
+
+type ForwardedProps = Props & {
+  modelValue?: string;
+  modelModifiers?: Record<string, boolean>;
+};
+
+const forwardedProps = computed(() => {
+  const result: ForwardedProps = omit({ ...(props as any) }, ['modelValue', 'modelModifiers', 'disabled', 'maxImageSize']);
+
+  return result;
+});
+
+const starterKitOptions = computed(() => {
+  if (props.starterKit === false) {
+    return false;
+  }
+
+  const options = props.starterKit && typeof props.starterKit === 'object' ? props.starterKit : {};
+  const link = options.link === false ? false as const : { defaultProtocol: 'https', ...(options.link ?? {}) };
+
+  return {
+    ...options,
+    link
+  };
+});
 
 const {
   fixedToolbarItems,
@@ -87,8 +117,37 @@ const {
 const { emitFormBlur, emitFormInput, emitFormFocus, color } = useFormField(props, { deferInputValidation: true });
 const isError = computed(() => color.value === 'error');
 
+function isEditorEmpty(editor: Editor) {
+  let hasContent = false;
+
+  editor.state.doc.forEach((block) => {
+    if (hasContent) {
+      return;
+    }
+
+    if (!block.isTextblock) {
+      hasContent = true;
+      return;
+    }
+
+    if (block.textContent.trim().length > 0) {
+      hasContent = true;
+      return;
+    }
+
+    block.forEach((inline) => {
+      if (!inline.isText && inline.type.name !== 'hardBreak') {
+        hasContent = true;
+      }
+    });
+  });
+
+  return !hasContent;
+}
+
 function onUpdateContent(value: string) {
-  vmodel.value = toText(value).length > 0 ? value : '';
+  const editor = editorRef.value?.editor;
+  vmodel.value = editor && isEditorEmpty(editor) ? '' : value;
   emitFormInput();
 }
 
@@ -101,30 +160,17 @@ function onBlur() {
   isFocused.value = false;
   emitFormBlur();
 }
-
-function toText(value: string) {
-  return value.replace(/<\/?(?!img\b)[a-z][^>]*>|&nbsp;|\s/gi, '');
-}
-
-watchEffect(() => {
-  const isEqual = toText(vmodel.value) === toText(content.value);
-  if (isEqual) {
-    return;
-  }
-
-  content.value = vmodel.value;
-});
 </script>
 
 <template>
   <UEditor
     ref="editorRef"
     v-slot="{ editor, handlers }"
-    v-model="content"
-    v-bind="props"
+    v-bind="forwardedProps"
+    :model-value="vmodel"
     :extensions="[...extensions, ...(props.extensions ?? [])]"
     :handlers="{ ...customHandlers, ...props.handlers }"
-    :starter-kit="props.starterKit"
+    :starter-kit="starterKitOptions"
     :placeholder="props.placeholder"
     :editor-props="props.editorProps"
     :editable="!props.disabled"
@@ -184,10 +230,7 @@ watchEffect(() => {
       }"
     >
       <template #link>
-        <TextEditorActionLink
-          :editor="editor"
-          auto-open
-        />
+        <TextEditorActionLink :editor="editor" />
       </template>
 
       <template #color>

@@ -10,6 +10,13 @@ export default defineNuxtConfig({
     pattern: ['**/*.vue', '!**/_components/**', '!**/*/_utils/**']
   },
 
+  components: [
+    {
+      path: '~/components',
+      extensions: ['.vue']
+    }
+  ],
+
   devtools: {
     enabled: true
   },

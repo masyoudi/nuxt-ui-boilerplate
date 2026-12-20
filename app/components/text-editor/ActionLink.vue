@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/vue-3';
+import { watchImmediate } from '@vueuse/core';
 
 const props = defineProps<{
   editor: Editor;
@@ -24,23 +25,39 @@ function updateUrl(_editor: Editor) {
   url.value = href || '';
 }
 
+function normalizeUrl(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('#')) {
+    return trimmed;
+  }
+
+  return `https://${trimmed}`;
+}
+
 function setLink() {
-  if (!url.value) {
+  const href = normalizeUrl(url.value);
+  if (!href) {
     return;
   }
 
   const { selection } = props.editor.state;
   const isEmpty = selection.empty;
-  const hasCode = props.editor.isActive('code');
-  const markType = hasCode && !isEmpty ? 'code' : 'link';
-  // When linking code, extend the code mark range first to select the full code
-  let chain = props.editor.chain().focus().extendMarkRange(markType).setLink({ href: url.value });
 
-  if (isEmpty) {
-    chain = props.editor.chain().focus().insertContent({ type: 'text', text: url.value });
+  if (isEmpty && !props.editor.isActive('link')) {
+    props.editor.chain().focus().insertContent({ type: 'text', text: url.value }).run();
+  }
+  else {
+    const hasCode = props.editor.isActive('code');
+    const markType = hasCode && !isEmpty ? 'code' : 'link';
+    // When linking code, extend the code mark range first to select the full code
+    props.editor.chain().focus().extendMarkRange(markType).setLink({ href }).run();
   }
 
-  chain.run();
+  url.value = href;
   open.value = false;
 }
 
@@ -52,10 +69,12 @@ function removeLink() {
 }
 
 function openLink() {
-  if (!url.value) {
+  const href = normalizeUrl(url.value);
+  if (!href) {
     return;
   }
-  window.open(url.value, '_blank', 'noopener,noreferrer');
+
+  window.open(href, '_blank', 'noopener,noreferrer');
 }
 
 function handleKeyDown(event: KeyboardEvent) {
@@ -65,26 +84,26 @@ function handleKeyDown(event: KeyboardEvent) {
   }
 }
 
-watchEffect(() => {
-  if (active.value && props.autoOpen) {
-    open.value = true;
-  }
-});
-
-onMounted(async () => {
-  await nextTick();
-  const editor = props.editor;
-  if (!editor) {
+watchImmediate(active, (isActive) => {
+  if (!props.autoOpen) {
     return;
   }
 
-  editor.on('selectionUpdate', () => {
-    updateUrl(editor);
-  });
+  open.value = isActive;
+});
 
-  editor.off('selectionUpdate', () => {
-    updateUrl(editor);
-  });
+function onSelectionUpdate() {
+  updateUrl(props.editor);
+}
+
+onMounted(async () => {
+  await nextTick();
+  props.editor.on('selectionUpdate', onSelectionUpdate);
+  updateUrl(props.editor);
+});
+
+onBeforeUnmount(() => {
+  props.editor.off('selectionUpdate', onSelectionUpdate);
 });
 </script>
 

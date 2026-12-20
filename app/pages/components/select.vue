@@ -22,8 +22,6 @@ async function onTogglePopover() {
 
   await nextTick();
   openPopover.value = open;
-
-  setTimeout(() => trapFocus(document.querySelector('[data-focus]')!));
 }
 </script>
 

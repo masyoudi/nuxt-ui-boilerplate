@@ -1,7 +1,7 @@
 <template>
   <UModal
     v-model:open="open"
-    :dismissible="!loading"
+    :dismissible="props.dismissible && !loading"
     :ui="{
       overlay: cn('bg-black/20 backdrop-blur-sm', props.ui?.overlay),
       content: cn('divide-none ring-transparent', props.ui?.content),
@@ -9,7 +9,7 @@
       body: cn('py-3 sm:py-3', props.ui?.body),
       footer: cn('justify-center gap-4 py-5 sm:py-5', props.ui?.footer)
     }"
-    :close="props.close"
+    :close="props.close && !loading"
   >
     <template
       v-if="hasHeader"
@@ -23,7 +23,7 @@
           />
           <div
             v-if="typeof props.title === 'string'"
-            class="w-full text-lg text-center font-semibold"
+            class="w-full text-[15px] font-semibold text-highlighted"
           >
             {{ props.title }}
           </div>
@@ -38,7 +38,7 @@
         />
         <div
           v-if="typeof props.description === 'string'"
-          class="text-center py-2"
+          class="text-sm leading-relaxed text-muted"
         >
           {{ props.description }}
         </div>
@@ -49,6 +49,7 @@
         <UButton
           v-if="props.buttonCancel !== false"
           v-bind="buttonCancelProps"
+          :disabled="loading || buttonCancelProps.disabled"
           @click="onClose"
         />
 
@@ -80,10 +81,10 @@ interface UIModalConfirmation {
 export interface ModalConfirmationProps {
   title?: string | VNode;
   description?: string | VNode;
-  buttonCancel?: ButtonProps | false;
-  buttonConfirm?: ButtonProps | false;
+  buttonCancel?: boolean | ButtonProps;
+  buttonConfirm?: boolean | ButtonProps;
   onConfirm?: (event: MouseEvent) => Promise<void> | void;
-  disimissible?: boolean;
+  dismissible?: boolean;
   close?: boolean;
   ui?: UIModalConfirmation;
 }
@@ -91,7 +92,10 @@ export interface ModalConfirmationProps {
 
 <script setup lang="ts">
 const props = withDefaults(defineProps<ModalConfirmationProps>(), {
-  close: false
+  close: false,
+  dismissible: true,
+  buttonCancel: true,
+  buttonConfirm: true
 });
 const emits = defineEmits<{
   (e: 'close', confirmed: boolean): void;
@@ -99,19 +103,23 @@ const emits = defineEmits<{
 
 const open = defineModel<boolean>('open', { default: false });
 
-const buttonCancelProps = computed(() => defu(props.buttonCancel !== false ? props.buttonCancel : {}, {
-  label: 'Cancel',
-  color: 'neutral' as const,
-  variant: 'outline' as const,
-  class: 'px-6'
-}));
+const buttonCancelProps = computed(() =>
+  defu(typeof props.buttonCancel === 'object' && props.buttonCancel !== null ? props.buttonCancel : {}, {
+    label: 'Cancel',
+    color: 'neutral' as const,
+    variant: 'outline' as const,
+    size: 'sm' as const
+  })
+);
 
-const buttonConfirmProps = computed(() => defu(props.buttonConfirm !== false ? props.buttonConfirm : {}, {
-  label: 'Confirm',
-  color: 'primary' as const,
-  variant: 'solid' as const,
-  class: 'px-6'
-}));
+const buttonConfirmProps = computed(() =>
+  defu(typeof props.buttonConfirm === 'object' && props.buttonConfirm !== null ? props.buttonConfirm : {}, {
+    label: 'Confirm',
+    color: 'primary' as const,
+    variant: 'solid' as const,
+    size: 'sm' as const
+  })
+);
 const isTitleVNode = computed(() => isVnode(props.title));
 const isDescriptionVNode = computed(() => isVnode(props.description));
 const slots = useSlots();
@@ -122,6 +130,10 @@ const hasHeader = computed(() => {
 const loading = ref(false);
 
 async function onConfirmed(event: MouseEvent) {
+  if (loading.value) {
+    return;
+  }
+
   try {
     if (typeof props.onConfirm !== 'function') {
       emits('close', true);
@@ -141,6 +153,10 @@ async function onConfirmed(event: MouseEvent) {
 }
 
 async function onClose() {
+  if (loading.value) {
+    return;
+  }
+
   emits('close', false);
 
   await promiseTimeout(300);

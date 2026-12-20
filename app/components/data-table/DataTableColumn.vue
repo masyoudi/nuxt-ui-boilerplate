@@ -1,12 +1,16 @@
+<template>
+  <span />
+</template>
+
 <script lang="ts">
 import type { VNode } from 'vue';
-import type { RowData } from '@tanstack/vue-table';
+import type { RowData, SortDirection } from '@tanstack/vue-table';
 import type {
   DataTableCellContext,
   DataTableColumnDef,
   DataTableFilterFnOption,
   DataTableHeaderContext
-} from '~/utils/data-table';
+} from './features';
 
 export interface DataTableColumnProps<T extends RowData = any> extends /* @vue-ignore */ Omit<DataTableColumnDef<T, any>, 'cell' | 'header' | 'footer' | 'filterFn'> {
   accessorKey?: string;
@@ -18,7 +22,7 @@ export interface DataTableColumnProps<T extends RowData = any> extends /* @vue-i
 }
 
 export interface DataTableColumnSlots<T extends RowData = any> {
-  header: (slotProps: DataTableHeaderContext<T, any>) => VNode[];
+  header: (slotProps: DataTableHeaderContext<T, any> & { isSorted?: false | SortDirection; onSorting?: () => void }) => VNode[];
   default: (slotProps: DataTableCellContext<T, any> & { item: T }) => VNode[];
   footer: (slotProps: DataTableHeaderContext<T, any>) => VNode[];
   columns: () => VNode[];
@@ -34,7 +38,3 @@ defineOptions({
 defineProps<DataTableColumnProps>();
 defineSlots<DataTableColumnSlots>();
 </script>
-
-<template>
-  <span />
-</template>

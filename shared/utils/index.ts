@@ -39,7 +39,7 @@ export function pick<T extends object, Keys extends keyof T>(source: T, keys: Ke
  * @returns array
  */
 export function toArray<T>(value: T | T[], assign: boolean = false): NonNullable<T>[] {
-  return Array.isArray(value) ? [...(value as any)] : assign ? [value!] : [];
+  return Array.isArray(value) ? [...(value as any)] : assign ? value ? [value] : [] : [];
 }
 
 /**
